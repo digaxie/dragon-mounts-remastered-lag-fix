@@ -41,7 +41,7 @@ jobs:
         run: sha256sum build/libs/dmr-lag-fix.jar > build/libs/dmr-lag-fix.jar.sha256
 
       - name: Upload companion artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dmr-lag-fix-${{ github.sha }}
           path: |
@@ -52,7 +52,7 @@ jobs:
 
       - name: Upload GameTest logs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gametest-logs-${{ github.sha }}
           path: run/logs/
