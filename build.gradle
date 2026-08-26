@@ -1,0 +1,242 @@
+import java.security.MessageDigest
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.144'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = 'dmr-lag-fix'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    maven {
+        name = 'GeckoLib'
+        url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+        content {
+            includeGroup('software.bernie.geckolib')
+        }
+    }
+}
+
+def dmrFileName = 'Dragon Mounts Remastered-1.21.1-1.9.2.jar'
+def dmrDownloadUrl = 'https://cdn.modrinth.com/data/DUx05jFK/versions/k5zQJ1Hr/Dragon%20Mounts%20Remastered-1.21.1-1.9.2.jar'
+def expectedDmrSha256 = 'B5B2ECB44C07FB3DB7CA5E3857E215E6A603E440D1F8BC2B5090A91133911C35'
+def configuredDmrJar = providers.gradleProperty('dmrJar')
+        .orElse(providers.environmentVariable('DMR_JAR'))
+        .orNull
+def dmrJar = configuredDmrJar
+        ? file(configuredDmrJar)
+        : layout.buildDirectory.file("dmr-dependency/${dmrFileName}").get().asFile
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    compileOnly files(dmrJar)
+    localRuntime files(dmrJar)
+    testCompileOnly files(dmrJar)
+    testRuntimeOnly files(dmrJar)
+    localRuntime "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
+    testRuntimeOnly "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation "net.neoforged:testframework:${project.neo_version}"
+    testImplementation sourceSets.main.output
+}
+
+def sha256 = { File input ->
+    MessageDigest digest = MessageDigest.getInstance('SHA-256')
+    input.withInputStream { stream ->
+        byte[] buffer = new byte[8192]
+        int count
+        while ((count = stream.read(buffer)) > 0) {
+            digest.update(buffer, 0, count)
+        }
+    }
+    digest.digest().encodeHex().toString().toUpperCase(Locale.ROOT)
+}
+
+def prepareDmrJar = tasks.register('prepareDmrJar') {
+    description = 'Obtains the exact supported DMR 1.9.2 JAR from its official Modrinth release.'
+    group = 'dmr lag fix'
+
+    if (configuredDmrJar == null) {
+        outputs.file(dmrJar)
+        outputs.upToDateWhen {
+            dmrJar.isFile() && sha256(dmrJar) == expectedDmrSha256
+        }
+    }
+
+    doLast {
+        if (configuredDmrJar != null) {
+            if (!dmrJar.isFile()) {
+                throw new GradleException("Configured DMR JAR does not exist: ${dmrJar}")
+            }
+            return
+        }
+
+        if (dmrJar.isFile() && sha256(dmrJar) != expectedDmrSha256) {
+            logger.lifecycle('Discarding a cached DMR dependency that failed SHA-256 verification')
+            Files.delete(dmrJar.toPath())
+        }
+
+        if (!dmrJar.isFile()) {
+            logger.lifecycle('Downloading the supported DMR 1.9.2 dependency from Modrinth')
+            dmrJar.parentFile.mkdirs()
+            File partial = new File(dmrJar.parentFile, "${dmrFileName}.part")
+
+            try {
+                new URI(dmrDownloadUrl).toURL().openConnection().with { connection ->
+                    connectTimeout = 30_000
+                    readTimeout = 60_000
+                    setRequestProperty('User-Agent', "dmr-lag-fix-build/${mod_version}")
+                    inputStream.withCloseable { input ->
+                        partial.withOutputStream { output -> input.transferTo(output) }
+                    }
+                }
+
+                String downloadedSha256 = sha256(partial)
+                if (downloadedSha256 != expectedDmrSha256) {
+                    throw new GradleException(
+                            "Downloaded DMR jar failed verification. Expected SHA-256 " +
+                                    "${expectedDmrSha256}, got ${downloadedSha256}")
+                }
+
+                try {
+                    Files.move(
+                            partial.toPath(),
+                            dmrJar.toPath(),
+                            StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING)
+                } catch (AtomicMoveNotSupportedException ignored) {
+                    Files.move(partial.toPath(), dmrJar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } finally {
+                Files.deleteIfExists(partial.toPath())
+            }
+        }
+    }
+}
+
+def verifyDmrJar = tasks.register('verifyDmrJar') {
+    description = 'Verifies that the DMR dependency is the exact supported upstream artifact.'
+    group = 'verification'
+    dependsOn prepareDmrJar
+    inputs.file(dmrJar)
+
+    doLast {
+        String actual = sha256(dmrJar)
+        if (actual != expectedDmrSha256) {
+            throw new GradleException("Unsupported DMR jar. Expected SHA-256 ${expectedDmrSha256}, got ${actual}")
+        }
+    }
+}
+
+neoForge {
+    version = project.neo_version
+    addModdingDependenciesTo sourceSets.test
+
+    runs {
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            systemProperty 'mixin.debug.verbose', 'true'
+            systemProperty 'mixin.debug.countInjections', 'true'
+            systemProperty 'mixin.dumpTargetOnFailure', 'true'
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+        }
+
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.test
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            mods {
+                "${mod_id}" {
+                    sourceSet(sourceSets.test)
+                }
+            }
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    def replaceProperties = [
+            loader_version_range: loader_version_range,
+            mod_id              : mod_id,
+            mod_name            : mod_name,
+            mod_version         : mod_version,
+            mod_authors         : mod_authors,
+            mod_description     : mod_description,
+            neo_version         : neo_version,
+            minecraft_version   : minecraft_version,
+            geckolib_version_range: geckolib_version_range
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    dependsOn verifyDmrJar
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(ProcessResources).configureEach {
+    dependsOn verifyDmrJar
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    dependsOn verifyDmrJar
+    dependsOn tasks.named('jar')
+    systemProperty 'dmrLagFix.dmrJar', dmrJar.absolutePath
+    systemProperty 'dmrLagFix.productionJar', tasks.named('jar', Jar).get().archiveFile.get().asFile.absolutePath
+}
+
+tasks.named('jar') {
+    archiveFileName = 'dmr-lag-fix.jar'
+    from('LICENSE.md') {
+        into 'META-INF'
+        rename { 'LICENSE_dmr_lag_fix.md' }
+    }
+    from('THIRD_PARTY_NOTICES.md') {
+        into 'META-INF'
+    }
+    manifest {
+        attributes(
+                'Implementation-Title': mod_name,
+                'Implementation-Version': mod_version,
+                'Built-For-DMR-SHA256': expectedDmrSha256
+        )
+    }
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8.6",
+  "package": "dev.digaxie.dmrlagfix.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "DataPackHandlerMixin",
+    "LootTableInjectMixin",
+    "ServerAdvancementManagerAccessor",
+    "SyncDataPackPacketMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

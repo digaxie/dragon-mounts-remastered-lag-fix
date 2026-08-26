@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDEs and editors
+.idea/
+.vscode/
+.classpath
+.project
+.settings/
+*.iml
+out/
+
+# NeoForge development runtime
+.run/
+run/
+logs/
+crash-reports/
+
+# Local configuration and accidental upstream binaries
+.env
+.env.*
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Operating systems
+.DS_Store
+Thumbs.db
+Desktop.ini

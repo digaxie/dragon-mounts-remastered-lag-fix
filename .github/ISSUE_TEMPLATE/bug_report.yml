@@ -1,0 +1,78 @@
+name: Companion bug report
+description: Report a crash, regression, incompatibility, or remaining join-time stall.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This tracker is for DMR Lag Fix. General Dragon Mounts Remastered gameplay issues
+        should be reported upstream. Remove credentials, player IP addresses, and other
+        private data before attaching logs.
+
+  - type: input
+    id: companion-version
+    attributes:
+      label: DMR Lag Fix version
+      placeholder: 1.0.0
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Server environment
+      description: Include Minecraft, NeoForge, DMR, GeckoLib, Java, and operating system versions.
+      placeholder: Minecraft 1.21.1, NeoForge 21.1.247, DMR 1.9.2, Java 21, Windows Server
+    validations:
+      required: true
+
+  - type: input
+    id: dmr-sha
+    attributes:
+      label: DMR JAR SHA-256
+      description: The supported value is documented in the README.
+      placeholder: B5B2ECB44C07FB3DB7CA5E3857E215E6A603E440D1F8BC2B5090A91133911C35
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the expected behavior and the observed behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      placeholder: |
+        1. Start the dedicated server...
+        2. Connect a player...
+        3. Run /reload...
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs and profiling evidence
+      description: Drag in latest.log, crash reports, and a Spark profile or provide private links.
+      placeholder: Attach files here; do not paste secrets or private player data.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Compatibility checks
+      options:
+        - label: I am using the unmodified DMR 1.9.2 JAR with the supported SHA-256.
+          required: true
+        - label: I am not running a replacement DMR fork that implements the same fix.
+          required: true
+        - label: I reproduced this on a dedicated server, not only in single-player.
+          required: true
