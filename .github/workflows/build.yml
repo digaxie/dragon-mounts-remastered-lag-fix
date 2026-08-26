@@ -85,5 +85,5 @@ jobs:
             gh release create "$GITHUB_REF_NAME" release-files/* \
               --verify-tag \
               --generate-notes \
-              --title "DMR Lag Fix $GITHUB_REF_NAME"
+              --title "Dragon Mounts Remastered Lag Fix $GITHUB_REF_NAME"
           fi

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to DMR Lag Fix are documented here.
+All notable changes to Dragon Mounts Remastered Lag Fix are documented here.
 
 ## [1.0.0] - 2026-08-26
 

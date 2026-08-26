@@ -1,9 +1,9 @@
-# DMR Lag Fix
+# Dragon Mounts Remastered Lag Fix
 
-DMR Lag Fix is an unofficial, server-only NeoForge companion for Dragon Mounts
-Remastered (DMR). It moves DMR's derived datapack state out of the player-join path and
-into the server resource-reload lifecycle, preventing the long main-thread stall caused
-by rebuilding every advancement when a player connects.
+Dragon Mounts Remastered Lag Fix (DMR Lag Fix) is an unofficial, server-only NeoForge
+companion for Dragon Mounts Remastered (DMR). It moves DMR's derived datapack state out of
+the player-join path and into the server resource-reload lifecycle, preventing the long
+main-thread stall caused by rebuilding every advancement when a player connects.
 
 The original DMR JAR stays unmodified. Clients use the normal DMR installation and do
 not install this companion.
